@@ -88,6 +88,8 @@ function SetupForm() {
         });
         const room = await res.json();
         router.push(`/room/${room.id}`);
+      } else if (nextAction === 'solo') {
+        router.push('/solo');
       } else {
         router.push('/');
       }
@@ -236,9 +238,9 @@ function SetupForm() {
             <button onClick={handleSubmit} disabled={loading} className="btn-primary">
               {loading ? '保存中...' : '✓ 保存我的口味档案'}
             </button>
-            {(joinRoom || nextAction === 'create') && (
+            {(joinRoom || nextAction === 'create' || nextAction === 'solo') && (
               <p className="text-center text-xs text-gray-400">
-                {joinRoom ? `保存后自动加入房间 ${joinRoom}` : '保存后自动创建新群组'}
+                {joinRoom ? `保存后自动加入房间 ${joinRoom}` : nextAction === 'solo' ? '保存后直接获取AI推荐' : '保存后自动创建新群组'}
               </p>
             )}
           </div>

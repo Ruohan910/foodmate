@@ -101,10 +101,20 @@ export default function Home() {
 
         {/* CTAs */}
         <div className="flex flex-col gap-3 mb-8">
+          {/* Solo mode — shown first when user already has a profile */}
+          {hasProfile && (
+            <button
+              onClick={() => router.push('/solo')}
+              className="btn-primary text-lg py-4"
+            >
+              🍴 只有我，帮我选餐厅
+            </button>
+          )}
+
           <button
             onClick={handleCreateGroup}
             disabled={loading}
-            className="btn-primary text-lg py-4"
+            className={hasProfile ? 'btn-outline text-lg py-4' : 'btn-primary text-lg py-4'}
           >
             {loading ? '创建中...' : '🍜 创建群组'}
           </button>
