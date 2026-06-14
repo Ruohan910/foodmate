@@ -6,20 +6,45 @@ const anthropic = new Anthropic();
 
 const BUDGET_ORDER = ['Budget', 'Mid-range', 'Premium', 'Splurge'];
 
-export async function POST(_request, { params }) {
+const MEAL_LABELS = {
+  breakfast: 'Breakfast (早餐)',
+  lunch:     'Lunch (午餐)',
+  dinner:    'Dinner (晚餐)',
+  coffee:    'Coffee & Tea (咖啡/下午茶)',
+  dessert:   'Dessert (甜品)',
+  supper:    'Supper / Late-night (宵夜)',
+};
+
+const STYLE_LABELS = {
+  casual:      'Casual dining (随便吃)',
+  'sit-down':  'Sit-down restaurant (正餐)',
+  'fast-food': 'Fast food (快餐)',
+  takeaway:    'Takeaway (外带)',
+};
+
+const BUDGET_GUIDE = {
+  Budget:      'under SGD 15 per person',
+  'Mid-range': 'SGD 15–35 per person',
+  Premium:     'SGD 35–70 per person',
+  Splurge:     'SGD 70+ per person',
+};
+
+export async function POST(request, { params }) {
   const { id } = await params;
   const room = getRoom(id);
   if (!room) return NextResponse.json({ error: 'Room not found' }, { status: 404 });
 
+  // location / mealType / diningStyle are optional — sent by whoever triggers the request
+  const body = await request.json().catch(() => ({}));
+  const { location, mealType, diningStyle } = body;
+
   const { members } = room;
-  if (members.length === 0) {
-    return NextResponse.json({ error: 'No members in room' }, { status: 400 });
-  }
+  if (members.length === 0) return NextResponse.json({ error: 'No members in room' }, { status: 400 });
 
   const memberLines = members.map(m => {
     const parts = [`**${m.name}**`];
     if (m.restrictions?.length) parts.push(`Avoids: ${m.restrictions.join(', ')}`);
-    if (m.cuisines?.length) parts.push(`Loves: ${m.cuisines.join(', ')}`);
+    if (m.cuisines?.length)     parts.push(`Loves: ${m.cuisines.join(', ')}`);
     parts.push(`Budget: ${m.budget}`);
     return parts.join(' | ');
   });
@@ -30,34 +55,40 @@ export async function POST(_request, { params }) {
     return idx < min ? idx : min;
   }, BUDGET_ORDER.length - 1);
   const groupBudget = BUDGET_ORDER[lowestBudgetIdx];
+  const budgetGuide = BUDGET_GUIDE[groupBudget];
 
-  const budgetGuide = {
-    Budget: 'under SGD 15 per person',
-    'Mid-range': 'SGD 15–35 per person',
-    Premium: 'SGD 35–70 per person',
-    Splurge: 'SGD 70+ per person',
-  }[groupBudget];
+  const mealLabel  = MEAL_LABELS[mealType]    ?? null;
+  const styleLabel = STYLE_LABELS[diningStyle] ?? null;
 
-  const prompt = `You are a Singapore dining expert. A group of ${members.length} friend(s) want to eat together.
+  const locationBlock = location
+    ? `Location: The group is near **${location.area}**, Singapore (${Number(location.lat).toFixed(4)}°N, ${Number(location.lng).toFixed(4)}°E).
+Prioritise restaurants within approximately 1–2 km walking distance from ${location.area}. Mention the nearest MRT station or landmark for each pick.`
+    : `Location: Not provided. Recommend well-known restaurants spread across Singapore.`;
 
-Their profiles:
+  const prompt = `You are an expert Singapore dining guide. A group of ${members.length} friends want to eat together.
+
+${mealLabel ? `Meal type: **${mealLabel}**` : ''}${styleLabel ? `\nDining style: **${styleLabel}**` : ''}
+
+${locationBlock}
+
+Group members and their preferences:
 ${memberLines.join('\n')}
 
-Constraints:
-- ALL dietary restrictions must be satisfied: ${allRestrictions.length ? allRestrictions.join(', ') : 'None'}
-- Budget ceiling: ${budgetGuide} (${groupBudget})
+Key constraints:
+- ALL dietary restrictions must be respected: ${allRestrictions.length ? allRestrictions.join(', ') : 'None'}
+- Budget ceiling: ${budgetGuide} (${groupBudget})${mealLabel ? `\n- All picks must serve ${mealLabel}` : ''}${styleLabel ? `\n- Atmosphere must suit ${styleLabel}` : ''}
 
-Recommend exactly 5 real Singapore restaurants that work for this entire group. Prioritise variety of cuisines. Focus on popular, well-reviewed places.
+Recommend exactly 5 real, currently-operating Singapore restaurants that satisfy every member. Vary the cuisine types.
 
 Return ONLY a valid JSON array — no markdown, no explanation. Each object:
 {
   "name": "Restaurant Name",
   "emoji": "🍜",
-  "cuisine": "Cuisine Type",
+  "cuisine": "Cuisine type",
   "priceRange": "SGD X–Y per person",
-  "location": "Area · nearest MRT station",
+  "location": "Neighbourhood · e.g. 3 min walk from Tanjong Pagar MRT",
   "dishes": ["Dish 1", "Dish 2", "Dish 3"],
-  "whyPerfect": "1–2 sentences explaining why this suits the group."
+  "whyPerfect": "1–2 sentences on why this suits the whole group."
 }`;
 
   try {
@@ -80,7 +111,7 @@ Return ONLY a valid JSON array — no markdown, no explanation. Each object:
     setRecommendations(id, recs);
     return NextResponse.json({ recommendations: recs });
   } catch (err) {
-    console.error('Recommendation error:', err);
+    console.error('Group recommendation error:', err);
     return NextResponse.json({ error: 'AI recommendation failed' }, { status: 500 });
   }
 }
