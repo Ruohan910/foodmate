@@ -42,6 +42,14 @@ export default function Home() {
     router.push(`/room/${room.id}`);
   }
 
+  function handleSolo() {
+    if (!hasProfile) {
+      router.push('/setup?next=solo');
+    } else {
+      router.push('/solo');
+    }
+  }
+
   function handleJoin() {
     const code = joinCode.trim().toUpperCase();
     if (!code) return;
@@ -101,20 +109,10 @@ export default function Home() {
 
         {/* CTAs */}
         <div className="flex flex-col gap-3 mb-8">
-          {/* Solo mode — shown first when user already has a profile */}
-          {hasProfile && (
-            <button
-              onClick={() => router.push('/solo')}
-              className="btn-primary text-lg py-4"
-            >
-              🍴 只有我，帮我选餐厅
-            </button>
-          )}
-
           <button
             onClick={handleCreateGroup}
             disabled={loading}
-            className={hasProfile ? 'btn-outline text-lg py-4' : 'btn-primary text-lg py-4'}
+            className="btn-primary text-lg py-4"
           >
             {loading ? '创建中...' : '🍜 创建群组'}
           </button>
@@ -153,6 +151,21 @@ export default function Home() {
               </div>
             </div>
           )}
+
+          {/* Divider */}
+          <div className="flex items-center gap-3 py-1">
+            <div className="flex-1 h-px bg-gray-200" />
+            <span className="text-xs text-gray-400 font-medium">或者</span>
+            <div className="flex-1 h-px bg-gray-200" />
+          </div>
+
+          {/* Solo mode — always visible */}
+          <button
+            onClick={handleSolo}
+            className="btn-outline text-base py-3.5 flex items-center justify-center gap-2"
+          >
+            🍴 <span>只有我一个人 <span className="text-gray-400 font-normal text-sm">· 直接AI推荐</span></span>
+          </button>
         </div>
 
         {/* How it works */}
