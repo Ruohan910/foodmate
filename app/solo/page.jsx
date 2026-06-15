@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import MealPicker from '@/components/MealPicker';
-import { getCurrentPosition, reverseGeocode } from '@/lib/location';
+import LocationInput from '@/components/LocationInput';
 
 const CUISINE_LABELS = {
   chinese: '中餐', japanese: '日料', korean: '韩餐', indian: '印度菜',
@@ -15,65 +15,6 @@ const RESTRICTION_LABELS = {
   'nut-allergy': '坚果过敏', 'dairy-free': '无乳制品',
 };
 
-function LocationCard({ state, location, onRequest, onSkip }) {
-  if (state === 'granted') {
-    return (
-      <div className="flex items-center gap-3 px-4 py-3 bg-green-50 border border-green-100 rounded-2xl">
-        <span className="text-xl">📍</span>
-        <div className="flex-1 min-w-0">
-          <div className="text-sm font-semibold text-green-800 truncate">{location.area}</div>
-          <div className="text-xs text-green-600">已定位 · 推荐附近步行可达的餐厅</div>
-        </div>
-      </div>
-    );
-  }
-  if (state === 'requesting') {
-    return (
-      <div className="flex items-center gap-3 px-4 py-3 bg-amber-50 border border-amber-100 rounded-2xl">
-        <span className="text-xl animate-pulse">⏳</span>
-        <p className="text-sm text-amber-700 font-medium">正在获取位置...</p>
-      </div>
-    );
-  }
-  if (state === 'denied' || state === 'skipped') {
-    return (
-      <div className="flex items-center gap-3 px-4 py-3 bg-gray-50 border border-gray-200 rounded-2xl">
-        <span className="text-xl text-gray-400">📍</span>
-        <div>
-          <div className="text-sm text-gray-500">未获取位置</div>
-          <div className="text-xs text-gray-400">将推荐新加坡各区热门餐厅</div>
-        </div>
-      </div>
-    );
-  }
-  // idle
-  return (
-    <div className="card p-4">
-      <div className="flex items-start gap-3">
-        <span className="text-2xl">📍</span>
-        <div className="flex-1">
-          <p className="font-semibold text-gray-800 text-sm">使用你的位置</p>
-          <p className="text-xs text-gray-500 mt-0.5 mb-3">推荐步行距离内的餐厅，体验更好</p>
-          <div className="flex gap-2">
-            <button
-              onClick={onRequest}
-              className="flex-1 bg-orange-500 text-white text-sm py-2 rounded-xl font-semibold active:scale-95 transition-transform"
-            >
-              允许定位
-            </button>
-            <button
-              onClick={onSkip}
-              className="flex-1 border border-gray-200 text-gray-500 text-sm py-2 rounded-xl active:scale-95 transition-transform"
-            >
-              跳过
-            </button>
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-}
-
 function RestaurantCard({ restaurant }) {
   return (
     <div className="card p-5">
@@ -84,7 +25,7 @@ function RestaurantCard({ restaurant }) {
           <p className="text-orange-600 text-sm font-medium">{restaurant.cuisine}</p>
         </div>
       </div>
-      <div className="flex flex-wrap gap-2 text-sm text-gray-600 mb-3">
+      <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-gray-600 mb-3">
         <span>📍 {restaurant.location}</span>
         <span>💰 {restaurant.priceRange}</span>
       </div>
@@ -108,16 +49,9 @@ function RestaurantCard({ restaurant }) {
 export default function SoloPage() {
   const router = useRouter();
   const [profile, setProfile] = useState(null);
-
-  // Location
-  const [locationState, setLocationState] = useState('idle'); // idle | requesting | granted | denied | skipped
   const [location, setLocation] = useState(null);
-
-  // Meal context
   const [mealType, setMealType] = useState(null);
   const [diningStyle, setDiningStyle] = useState(null);
-
-  // Results
   const [recommendations, setRecommendations] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -126,20 +60,18 @@ export default function SoloPage() {
     const raw = localStorage.getItem('foodmate_user');
     if (!raw) { router.push('/setup?next=solo'); return; }
     setProfile(JSON.parse(raw));
+    // Restore location from session
+    try {
+      const saved = sessionStorage.getItem('foodmate_location');
+      if (saved) setLocation(JSON.parse(saved));
+    } catch {}
   }, [router]);
 
-  async function handleRequestLocation() {
-    setLocationState('requesting');
-    try {
-      const pos = await getCurrentPosition();
-      const { latitude: lat, longitude: lng } = pos.coords;
-      const area = await reverseGeocode(lat, lng);
-      setLocation({ lat, lng, area });
-      setLocationState('granted');
-    } catch {
-      setLocationState('denied');
-    }
-  }
+  // Persist location for the session
+  useEffect(() => {
+    if (location) sessionStorage.setItem('foodmate_location', JSON.stringify(location));
+    else sessionStorage.removeItem('foodmate_location');
+  }, [location]);
 
   async function getRecommendations() {
     setLoading(true);
@@ -169,12 +101,9 @@ export default function SoloPage() {
 
   const cuisines = (profile.cuisines ?? []).slice(0, 4);
   const restrictions = profile.restrictions ?? [];
-  const locationReady = locationState !== 'idle' && locationState !== 'requesting';
-  const canRecommend = locationReady && mealType !== null && !loading;
 
   return (
     <div className="min-h-screen bg-amber-50">
-      {/* Header */}
       <header className="bg-white border-b border-gray-100 px-5 py-4 flex items-center justify-between sticky top-0 z-10">
         <button onClick={() => router.push('/')} className="text-gray-400 text-xl">←</button>
         <div className="flex items-center gap-2">
@@ -206,17 +135,13 @@ export default function SoloPage() {
           <div className="text-xs text-gray-400 whitespace-nowrap">💰 {profile.budget}</div>
         </div>
 
-        {/* Step 1 — Location */}
-        <LocationCard
-          state={locationState}
-          location={location}
-          onRequest={handleRequestLocation}
-          onSkip={() => setLocationState('skipped')}
-        />
+        {/* Context card: location + meal type (always visible, non-blocking) */}
+        {!recommendations && (
+          <div className="card p-4 flex flex-col gap-5">
+            <LocationInput value={location} onChange={setLocation} />
 
-        {/* Step 2 — Meal type + dining style */}
-        {locationReady && (
-          <div className="card p-4">
+            <div className="h-px bg-gray-100" />
+
             <MealPicker
               mealType={mealType}
               diningStyle={diningStyle}
@@ -234,31 +159,27 @@ export default function SoloPage() {
         )}
 
         {/* CTA */}
-        {locationReady && !recommendations && (
+        {!recommendations && (
           <button
             onClick={getRecommendations}
-            disabled={!canRecommend}
+            disabled={!mealType || loading}
             className="btn-primary py-4 text-base"
           >
-            {loading ? (
-              <span className="flex items-center justify-center gap-2">
-                <span className="animate-pulse">✨</span> AI 正在选餐厅...
-              </span>
-            ) : !mealType ? (
-              '↑ 先选这顿是什么'
-            ) : (
-              '✨ 帮我选餐厅'
-            )}
+            {loading
+              ? <span className="flex items-center justify-center gap-2"><span className="animate-pulse">✨</span>AI 正在选餐厅...</span>
+              : !mealType
+                ? '↑ 先选这顿是什么'
+                : '✨ 帮我选餐厅'}
           </button>
         )}
 
-        {/* Loading */}
+        {/* Loading card */}
         {loading && (
           <div className="card p-6 text-center">
             <div className="text-5xl mb-3 animate-pulse">🍽️</div>
             <p className="font-semibold text-gray-700 mb-1">AI 正在分析你的口味...</p>
             <p className="text-gray-400 text-sm">
-              {location ? `在 ${location.area} 附近找最合适的` : '为你推荐新加坡餐厅'}
+              {location?.text ? `在 ${location.text} 附近找最合适的` : '为你推荐新加坡餐厅'}
             </p>
           </div>
         )}
@@ -277,11 +198,12 @@ export default function SoloPage() {
               </button>
             </div>
             <div className="flex flex-col gap-4">
-              {recommendations.map((r, i) => (
-                <RestaurantCard key={i} restaurant={r} />
-              ))}
+              {recommendations.map((r, i) => <RestaurantCard key={i} restaurant={r} />)}
             </div>
-            <button onClick={() => router.push('/')} className="btn-outline mt-2">
+            <button onClick={() => { setRecommendations(null); setMealType(null); }} className="btn-outline">
+              ← 重新选条件
+            </button>
+            <button onClick={() => router.push('/')} className="text-sm text-center text-gray-400">
               👥 和朋友一起选 →
             </button>
           </>

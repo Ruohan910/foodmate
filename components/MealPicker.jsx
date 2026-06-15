@@ -1,12 +1,12 @@
 'use client';
 
 export const MEAL_TYPES = [
-  { id: 'breakfast', label: '早餐', sub: 'Breakfast', emoji: '🍳' },
-  { id: 'lunch',     label: '午餐', sub: 'Lunch',     emoji: '🍱' },
-  { id: 'dinner',    label: '晚餐', sub: 'Dinner',    emoji: '🍽️' },
-  { id: 'coffee',    label: 'Coffee', sub: '& Tea',   emoji: '☕' },
-  { id: 'dessert',   label: '甜品', sub: 'Dessert',   emoji: '🧁' },
-  { id: 'supper',    label: '宵夜', sub: 'Supper',    emoji: '🌙' },
+  { id: 'breakfast', label: '早餐', sub: 'Breakfast · 7–10am',  emoji: '☀️' },
+  { id: 'lunch',     label: '午餐', sub: 'Lunch · 11am–2pm',    emoji: '🌤️' },
+  { id: 'dinner',    label: '晚餐', sub: 'Dinner · 6–10pm',     emoji: '🌙' },
+  { id: 'coffee',    label: 'Coffee', sub: '& Drinks',          emoji: '☕' },
+  { id: 'dessert',   label: '甜品', sub: 'Dessert',             emoji: '🍰' },
+  { id: 'supper',    label: '宵夜', sub: 'Supper',              emoji: '🌃' },
 ];
 
 export const DINING_STYLES = [
@@ -33,15 +33,15 @@ export default function MealPicker({ mealType, diningStyle, onMealType, onDining
                   : 'border-gray-200 bg-white text-gray-600'
               }`}
             >
-              <span className="text-2xl">{m.emoji}</span>
+              <span className="text-2xl leading-tight">{m.emoji}</span>
               <span className="text-xs font-semibold leading-tight">{m.label}</span>
-              <span className="text-xs text-gray-400 leading-tight">{m.sub}</span>
+              <span className="text-xs text-gray-400 leading-tight text-center">{m.sub}</span>
             </button>
           ))}
         </div>
       </div>
 
-      {/* Dining style — only shows after meal type picked */}
+      {/* Dining style — appears after meal type is chosen */}
       {mealType && (
         <div>
           <p className="text-sm font-semibold text-gray-700 mb-2.5">用餐方式</p>
